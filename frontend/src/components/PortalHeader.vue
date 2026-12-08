@@ -86,7 +86,7 @@ function hasDropdown(id: string) {
         width="1894"
         height="518"
       />
-      <strong class="resource-node-name">新一代生物医用材料数据资源节点</strong>
+      <strong class="resource-node-name">新一代生物医用材料科技数据资源节点</strong>
     </RouterLink>
     <div class="account-links">
       <template v-if="state.user.authenticated">

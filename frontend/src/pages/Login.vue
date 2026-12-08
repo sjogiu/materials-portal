@@ -61,7 +61,7 @@ const handleSubmit = async () => {
         />
         <span class="auth-brand-divider" aria-hidden="true"></span>
         <span class="auth-brand-copy">
-          <strong>新一代生物医用材料数据资源节点</strong>
+          <strong>新一代生物医用材料科技数据资源节点</strong>
           <small>NEW GENERATION BIOMEDICAL MATERIALS DATA NODE</small>
         </span>
       </RouterLink>
@@ -218,7 +218,7 @@ const handleSubmit = async () => {
     </div>
     <footer class="auth-footer">
       <span>版权所有：{{ state.site.name }}</span>
-      <span>新一代生物医用材料数据资源节点</span>
+      <span>新一代生物医用材料科技数据资源节点</span>
     </footer>
   </div>
 </template>

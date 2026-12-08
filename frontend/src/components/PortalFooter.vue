@@ -69,7 +69,7 @@ const constructionPartners = computed<FooterPartner[]>(() => {
             />
           </a>
           <RouterLink to="/">
-            <strong>新一代生物医用材料数据资源节点</strong>
+            <strong>新一代生物医用材料科技数据资源节点</strong>
           </RouterLink>
         </div>
         <div class="portal-footer-partners-group">
