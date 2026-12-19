@@ -1,0 +1,470 @@
+.ml-workspace {
+  --ink: #193c62;
+  --border: #dce6ef;
+  --blue: #145eaf;
+  width: min(1640px, 95%);
+  margin: 24px auto 56px;
+  color: var(--ink);
+}
+.ml-top,
+.ml-actions,
+.ml-inline,
+.ml-tools,
+.ml-tabs,
+.ml-job {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ml-top {
+  margin-bottom: 18px;
+  gap: 20px;
+}
+.ml-workspace h1,
+.ml-workspace h2,
+.ml-workspace h3,
+.ml-workspace p {
+  margin: 0;
+}
+.ml-top h1 {
+  font-size: 23px;
+  letter-spacing: 0.02em;
+}
+.ml-workspace p,
+.ml-workspace small,
+.ml-help {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #61758a;
+}
+.ml-top input {
+  max-width: 280px;
+  flex: 1;
+  min-width: 170px;
+  font-weight: 600;
+}
+.ml-actions {
+  margin-left: auto;
+}
+.ml-btn,
+.ml-workspace input,
+.ml-workspace select {
+  border: 1px solid #ceddea;
+  border-radius: 5px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.ml-btn {
+  background: #fff;
+  color: var(--blue);
+  font-weight: 500;
+}
+.ml-btn:hover,
+.ml-tools button:hover,
+.ml-library button:hover,
+.ml-library button.active {
+  background: #e9f3ff;
+  color: var(--blue);
+}
+.ml-btn.primary {
+  background: var(--blue);
+  color: white;
+  border-color: var(--blue);
+  padding-inline: 20px;
+}
+.ml-btn.primary:hover {
+  background: #0d488d;
+}
+.ml-workspace .ml-error {
+  color: #a12a24;
+  padding: 10px 14px;
+  background: #fff3f0;
+  margin-bottom: 12px;
+  border-left: 3px solid #db6e55;
+}
+.ml-board,
+.ml-bottom {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+  background: white;
+}
+.ml-board {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) 280px;
+  min-height: 530px;
+}
+.ml-library,
+.ml-panel {
+  padding: 16px;
+  max-height: 610px;
+  overflow: auto;
+}
+.ml-library {
+  border-right: 1px solid var(--border);
+}
+.ml-panel {
+  border-left: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.ml-workspace h2 {
+  font-size: 17px;
+  color: var(--ink);
+}
+.ml-workspace h3 {
+  font-weight: 500;
+  color: #6b8097;
+  font-size: 13px;
+  margin: 15px 0 6px;
+}
+.ml-library button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  text-align: left;
+  font-size: 14px;
+  border-radius: 5px;
+  padding: 6px 4px;
+}
+.ml-library i {
+  font-style: normal;
+  font-weight: 600;
+  display: inline-grid;
+  place-items: center;
+  color: var(--blue);
+  background: #edf5ff;
+  border-radius: 4px;
+  width: 21px;
+  height: 21px;
+}
+.ml-center {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #f5f8fb;
+}
+.ml-tools {
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 8px 12px;
+  background: white;
+  border-bottom: 1px solid var(--border);
+}
+.ml-tools button {
+  padding: 5px 9px;
+  border-radius: 4px;
+  color: #425e79;
+  font-size: 13px;
+}
+.ml-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 390px;
+  background-image: radial-gradient(#ccd9e7 1px, transparent 1px);
+  background-size: 17px 17px;
+}
+.ml-canvas .vue-flow {
+  position: absolute;
+  inset: 0;
+}
+.ml-empty {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: 90%;
+  color: #647d98;
+  pointer-events: none;
+}
+.ml-help {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  background: #fff;
+}
+.ml-node {
+  border: 1px solid #bdcfe1;
+  border-left: 4px solid #367abf;
+  border-radius: 7px;
+  background: white;
+  padding: 10px 12px;
+  width: 148px;
+  box-shadow: 0 3px 8px #16386f0b;
+}
+.ml-node b,
+.ml-node span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ml-node span {
+  font-size: 11px;
+  color: #60768e;
+  margin-top: 4px;
+}
+.ml-node.model {
+  border-left-color: #ea9133;
+}
+.ml-node.output {
+  border-left-color: #199687;
+}
+.ml-node.selected {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.ml-canvas .vue-flow__handle {
+  width: 10px;
+  height: 10px;
+  background: #387abd;
+  border: 2px solid #fff;
+}
+.ml-canvas .vue-flow__edge-path {
+  stroke: #7f99b5;
+  stroke-width: 1.5;
+}
+.ml-canvas .vue-flow__edge-text {
+  fill: #405e7c;
+  font-size: 11px;
+}
+.ml-panel h2 {
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--border);
+}
+.ml-inline {
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+.ml-inline span {
+  color: #60768e;
+  font-size: 13px;
+}
+.ml-remove {
+  color: #ab4633;
+  font-size: 13px;
+}
+.ml-workspace label {
+  font-size: 13px;
+  display: block;
+  margin: 12px 0;
+}
+.ml-workspace label :is(input, select) {
+  margin-top: 6px;
+}
+.ml-workspace .ml-check {
+  display: flex;
+  align-items: center;
+  margin: 6px 0;
+  gap: 6px;
+}
+.ml-workspace label.ml-check {
+  flex-direction: row;
+  justify-content: flex-start;
+}
+.ml-workspace .ml-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.ml-node b {
+  font-size: 14px;
+}
+.ml-predict > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ml-columns {
+  max-height: 175px;
+  overflow: auto;
+}
+.ml-import {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 10px 0;
+}
+.ml-import small,
+.ml-job small {
+  display: block;
+  margin: 6px 0;
+}
+.ml-import input[type="file"] {
+  font-size: 12px;
+  padding: 8px;
+}
+.ml-bottom {
+  margin-top: 16px;
+}
+.ml-tabs {
+  gap: 22px;
+  border-bottom: 1px solid var(--border);
+  padding: 0 18px;
+}
+.ml-tabs button {
+  padding: 13px 3px;
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+}
+.ml-tabs .active {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.ml-content {
+  padding: 14px 20px 20px;
+}
+.ml-scroll {
+  max-height: 310px;
+  overflow: auto;
+}
+.ml-workspace table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ml-workspace th,
+.ml-workspace td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.ml-workspace th {
+  position: sticky;
+  top: 0;
+  background: #f1f6fb;
+  color: #496786;
+}
+.ml-report,
+.ml-predict {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 28px;
+}
+.ml-metrics,
+.ml-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-content: start;
+}
+.ml-metrics > div:not(.ml-importance) {
+  background: #f1f7ff;
+  border-radius: 6px;
+  padding: 15px;
+}
+.ml-metrics b {
+  display: block;
+  color: var(--blue);
+  font-size: 21px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.ml-metrics p,
+.ml-importance {
+  grid-column: 1/-1;
+}
+.ml-importance label {
+  display: grid;
+  grid-template-columns: 1fr 2fr 64px;
+  align-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.ml-importance progress {
+  width: 100%;
+  accent-color: #178f85;
+}
+.ml-report svg {
+  max-height: 285px;
+  width: 100%;
+}
+.ml-dialog {
+  border: none;
+  color: var(--ink);
+  padding: 20px 24px;
+  border-radius: 10px;
+  width: min(620px, 95%);
+  max-height: 78vh;
+}
+.ml-dialog::backdrop {
+  background: #0c244a66;
+}
+.ml-job {
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+}
+.ml-job span:first-child {
+  flex: 1;
+  min-width: 110px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1080px) {
+  .ml-board {
+    grid-template-columns: 156px minmax(0, 1fr) 225px;
+  }
+  .ml-library,
+  .ml-panel {
+    padding: 12px;
+  }
+}
+@media (max-width: 860px) {
+  .ml-board,
+  .ml-report,
+  .ml-predict {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ml-library {
+    border-right: none;
+    max-height: none;
+  }
+  .ml-library h2,
+  .ml-library h3 {
+    display: none;
+  }
+  .ml-library section {
+    display: inline;
+  }
+  .ml-library button {
+    display: inline-flex;
+    width: auto;
+    padding: 5px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .ml-panel {
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+  .ml-actions,
+  .ml-top {
+    gap: 7px;
+    margin-left: 0;
+  }
+  .ml-tabs {
+    gap: 10px;
+    padding-inline: 8px;
+  }
+  .ml-tabs button {
+    font-size: 13px;
+  }
+  .ml-content {
+    padding: 10px;
+  }
+  .ml-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ml-metrics {
+    gap: 5px;
+  }
+  .ml-metrics > div:not(.ml-importance) {
+    padding: 8px;
+  }
+  .ml-metrics b {
+    font-size: 15px;
+  }
+}

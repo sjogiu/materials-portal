@@ -52,6 +52,11 @@ const router = createRouter({
       meta: { authPage: true, operatorLogin: true },
     },
     { path: "/account", component: Account, meta: { login: true } },
+    {
+      path: "/learning",
+      component: () => import("./pages/Learning.vue"),
+      meta: { login: true },
+    },
     { path: "/feedback", component: Feedback },
     {
       path: "/operator",
@@ -97,6 +102,8 @@ router.beforeEach(async (to, from) => {
     return false;
   }
   if (to.meta.operator && !state.user.authenticated) return "/operator/login";
+  if (to.path === "/learning" && !state.user.authenticated)
+    return { path: "/login", query: { entry: "learning" } };
   if (to.meta.login && !state.user.authenticated) return "/login";
   if (to.meta.operator && state.user.role !== "OPERATOR") {
     notify("仅操作员可以访问内容管理", true);

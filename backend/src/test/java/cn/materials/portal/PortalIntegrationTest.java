@@ -82,6 +82,82 @@ class PortalIntegrationTest {
       .content(s.encode(b));
   }
 
+  @Test
+  void learningHistoryAndPredictionsArePrivate() throws Exception {
+    String jobs = "/api/account/learning/jobs";
+    mvc.perform(get(jobs)).andExpect(status().isUnauthorized());
+    var credentials = Map.of(
+      "username",
+      "ml_member",
+      "password",
+      "Member-Test-2026!",
+      "name",
+      "测试用户"
+    );
+    mvc
+      .perform(
+        post("/api/auth/register")
+          .header("Origin", "http://localhost:5173")
+          .contentType("application/json")
+          .content(s.encode(credentials))
+      )
+      .andExpect(status().isOk());
+    var member = login(
+      credentials.get("username"),
+      credentials.get("password")
+    );
+    var operator = login("operator", "Test-Operator-2026!");
+    var draft = Map.<String, Object>of(
+      "title",
+      "Regression",
+      "steps",
+      List.of("sample")
+    );
+    mvc
+      .perform(
+        post(jobs)
+          .cookie(member.cookie())
+          .header("Origin", "http://localhost:5173")
+          .contentType("application/json")
+          .content(s.encode(draft))
+      )
+      .andExpect(status().isForbidden());
+    var saved = mvc
+      .perform(write(jobs, member, draft))
+      .andExpect(status().isOk())
+      .andReturn();
+    String path =
+      jobs + "/" + s.decode(saved.getResponse().getContentAsString()).get("id");
+    mvc
+      .perform(get(path).cookie(member.cookie()))
+      .andExpect(jsonPath("$.config.steps[0]").value("sample"));
+    mvc
+      .perform(get(jobs).cookie(operator.cookie()))
+      .andExpect(jsonPath("$").isEmpty());
+    mvc
+      .perform(get(path).cookie(operator.cookie()))
+      .andExpect(status().isNotFound());
+    mvc
+      .perform(write(path + "/predict", operator, Map.of()))
+      .andExpect(status().isNotFound());
+    mvc
+      .perform(write(path + "/predict", member, Map.of()))
+      .andExpect(status().isConflict());
+    for (var user : List.of(operator, member)) {
+      mvc
+        .perform(
+          delete(path)
+            .cookie(user.cookie())
+            .header("Origin", "http://localhost:5173")
+            .header("X-CSRF-Token", user.csrf())
+        )
+        .andExpect(user == member ? status().isOk() : status().isNotFound());
+    }
+    mvc
+      .perform(get(path).cookie(member.cookie()))
+      .andExpect(status().isNotFound());
+  }
+
   Map<String, Object> article(String title) {
     var b = new LinkedHashMap<String, Object>();
     b.put("title", title);

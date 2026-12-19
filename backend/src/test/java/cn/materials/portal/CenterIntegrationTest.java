@@ -180,6 +180,12 @@ class CenterIntegrationTest {
   }
 
   @Test
+  void learningEntryHasFixedReturnPath() throws Exception {
+    complete(start("learning"), "/learning");
+    complete(start("https://outside.example/"), "/account");
+  }
+
+  @Test
   void biomedtechEntryReturnsToHomepageWithCenterSession() throws Exception {
     var pending = start("biomedtech");
     var modifiedBrowser = new Cookie(

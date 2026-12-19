@@ -13,6 +13,14 @@ const route = useRoute(),
   router = useRouter();
 const isRegister = computed(() => route.path === "/register");
 const isOperatorLogin = computed(() => route.meta.operatorLogin === true);
+const forLearning = computed(
+  () => route.path === "/login" && route.query.entry === "learning",
+);
+const centerLoginUrl = computed(() =>
+  forLearning.value
+    ? "/auth/center/login?entry=learning"
+    : "/auth/center/login",
+);
 const isCenterLogin = computed(
   () => route.path === "/login" && !state.localPublicAuthEnabled,
 );
@@ -40,7 +48,13 @@ const handleSubmit = async () => {
       router.push("/login");
     } else {
       await refreshUser();
-      router.push(isOperatorLogin.value ? "/operator" : "/");
+      router.push(
+        isOperatorLogin.value
+          ? "/operator"
+          : forLearning.value
+            ? "/learning"
+            : "/",
+      );
     }
   } catch (e) {
     error.value = (e as Error).message;
@@ -97,7 +111,7 @@ const handleSubmit = async () => {
           <a
             v-if="state.centerEnabled"
             class="center-login-button"
-            href="/auth/center/login"
+            :href="centerLoginUrl"
           >
             <span class="center-login-icon" aria-hidden="true">
               <svg
@@ -200,7 +214,7 @@ const handleSubmit = async () => {
             <a
               v-if="state.centerEnabled"
               class="btn outline wide"
-              href="/auth/center/login"
+              :href="centerLoginUrl"
               >中心统一认证登录 →</a
             >
             <p v-else class="muted small">

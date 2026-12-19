@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 public class CenterService {
 
   private static final String HOME_BROWSER_PREFIX = "home.";
+  private static final String LEARNING_BROWSER_PREFIX = "learning.";
 
   final Store s;
   final Auth a;
@@ -126,12 +127,17 @@ public class CenterService {
     HttpServletRequest request,
     HttpServletResponse response,
     String bind,
-    boolean returnHome
+    String entry
   ) {
     configured();
     a.rate("center-start:" + request.getRemoteAddr(), 30);
+    String prefix = switch (entry) {
+      case "biomedtech" -> HOME_BROWSER_PREFIX;
+      case "learning" -> LEARNING_BROWSER_PREFIX;
+      default -> "";
+    };
     String transaction = a.random(),
-      browser = (returnHome ? HOME_BROWSER_PREFIX : "") + a.random(),
+      browser = prefix + a.random(),
       verifier = a.random() + a.random();
     String callback = config("callback");
     require(
@@ -375,6 +381,7 @@ public class CenterService {
     );
     s.audit(uid, "LOGIN_CENTER", external);
     // The browser hash above also authenticates the destination prefix.
+    if (browser.startsWith(LEARNING_BROWSER_PREFIX)) return "/learning";
     return browser.startsWith(HOME_BROWSER_PREFIX) ? "/" : "/account";
   }
 

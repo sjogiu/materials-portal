@@ -23,7 +23,7 @@ nano deploy/.env
 bash ./start.sh
 ```
 
-该脚本检查 Docker/Compose 和配置文件，构建并后台启动数据库、后端和前端。它不会安装 Docker、配置域名或申请 HTTPS 证书。启动命令完成不等于所有接口已通过验收。
+该脚本检查 Docker/Compose 和配置文件，构建并后台启动数据库、后端、前端和机器学习计算服务。它不会安装 Docker、配置域名或申请 HTTPS 证书。启动命令完成不等于所有接口已通过验收。
 
 将服务器上的 HTTPS 反向代理指向 `http://127.0.0.1:8090`，并放行所需 HTTPS 入口。浏览器访问地址必须与 `APP_ORIGIN` 一致；后台地址为该域名加 `/operator`。8090 仅绑定服务器本机，不能直接通过服务器公网 IP 访问。
 
@@ -77,6 +77,15 @@ Docker/MySQL/HTTPS 部署仍须在目标 Linux 服务器验证。Windows 的 `.c
 
 **中心功能目前通过本机模拟协议测试，未连接真实中心。** 需要中心完成应用登记、提供实际参数并确认协议差异后，才能宣布真实免登录接入完成。详见 `docs/center-integration.md`。
 
+### 在线机器学习
+
+登录后从「数据产品 → 在线机器学习」进入 `/learning`。打开示例工作流，点击「一键运行」，在评估报告中查看独立测试集指标和散点图，再到「新数据预测」输入一条记录或上传批量数据。钛合金示例由程序生成，仅用于验证操作流程。
+
+1. 可用「导入表格」替换示例数据。首行列名必须唯一，支持 UTF-8 CSV 和 XLSX。每份文件最多 2 MB、2,000 行数据、50 列，训练至少需要 10 行。多工作表文件需选择工作表后再次点击导入。
+2. 每个工作流使用一个数据源和一个回归模型。可选删除列、中位数填补与标准化。选择数值目标列和最多 30 个数值特征，排除标识符及任何能直接泄露目标值的列。目标值不可为空。
+3. 设置训练与测试比例，选择线性回归、随机森林回归或支持向量回归。保留「数据分割」「回归评估」「模型应用」节点，可选交叉验证。训练集和每一折分别拟合预处理参数。预测时按列名匹配特征，单位需与训练时一致。
+4. 保存与运行均生成独立记录，包含表格数据、参数和画布布局，运行后可从「历史任务」重新打开结果。每人最多 100 条，保留 30 天。每人同时只能排队或运行一个任务。删除已完成记录时同步清理模型。请勿上传含个人身份信息或未经授权的数据。
+
 ## 开发与验证
 
 前端：
@@ -101,11 +110,23 @@ java -jar target/materials-portal-1.0.0.jar
 
 本地采用 H2 文件数据库，数据位于 `backend/data`，方便不安装数据库就能运行。正式环境采用 MySQL，配置及部署文件见 `deploy/`。H2 和 MySQL 共用 Flyway 迁移脚本；MySQL 部署仍需在目标环境验证。
 
+本地体验机器学习时，在仓库根目录另开终端启动 Python 3.11 计算服务。Windows PowerShell 示例
+
+```powershell
+py -3.11 -m venv .runtime/ml
+.runtime/ml/Scripts/python.exe -m pip install -r ml/requirements.txt
+.runtime/ml/Scripts/python.exe -m unittest discover -s ml -v
+.runtime/ml/Scripts/python.exe -m uvicorn service:app --app-dir ml --host 127.0.0.1 --port 8000
+```
+
+后端通过 `ML_URL` 调用计算服务，默认地址为 `http://127.0.0.1:8000`。Compose 使用内部网络，计算容器限制为 1 核和 1 GB，模型保存到 `learning-models` 卷。计算接口依赖门户鉴权，不能直接对外开放。模型目录仅供计算服务写入，不可放入外部提供的模型文件。首次升级前备份数据库，Flyway V9 会新增 `learning_jobs` 表。后续备份需同时保留数据库与模型卷。
+
 ## 目录
 
 ```text
 frontend/     Vue 3、TypeScript、Tiptap、Vite
 backend/      Spring Boot、JDBC、Flyway、认证与内容接口
+ml/           Python、FastAPI、scikit-learn 回归计算服务及测试
 deploy/       Docker Compose、生产环境配置样例
 docs/         操作说明、接入清单、验证记录和截图
 .runtime/     本机依赖缓存、随机开发账号、运行日志（不提交）

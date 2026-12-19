@@ -40,9 +40,7 @@ public class CenterController {
     HttpServletResponse response
   ) throws IOException {
     try {
-      response.sendRedirect(
-        center.start(r, response, null, "biomedtech".equals(entry))
-      );
+      response.sendRedirect(center.start(r, response, null, entry));
     } catch (org.springframework.web.server.ResponseStatusException e) {
       response.sendRedirect(
         a.location("/login?error=") +
@@ -65,7 +63,7 @@ public class CenterController {
       403,
       "请验证当前账号密码"
     );
-    return Map.of("url", center.start(r, response, str(user, "user_id"), false));
+    return Map.of("url", center.start(r, response, str(user, "user_id"), ""));
   }
 
   @GetMapping("/auth/center/callback")

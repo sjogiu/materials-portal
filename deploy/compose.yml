@@ -17,11 +17,15 @@ services:
     restart: unless-stopped
   backend:
     build: ../backend
+    networks: [default, computation]
     depends_on:
+      learning:
+        condition: service_started
       db:
         condition: service_healthy
     environment:
       BIND_ADDRESS: 0.0.0.0
+      ML_URL: http://learning:8000
       APP_PRODUCTION: "true"
       DEMO_DATA: "false"
       SECURE_COOKIE: "true"
@@ -51,11 +55,23 @@ services:
     volumes:
       - uploads:/app/uploads
     restart: unless-stopped
+  learning:
+    build: ../ml
+    networks: [computation]
+    volumes:
+      - learning-models:/models
+    mem_limit: 1g
+    cpus: 1.0
+    restart: unless-stopped
   web:
     build: ../frontend
     depends_on: [backend]
     ports: ["127.0.0.1:8090:80"]
     restart: unless-stopped
+networks:
+  computation:
+    internal: true
 volumes:
+  learning-models:
   mysql-data:
   uploads:
