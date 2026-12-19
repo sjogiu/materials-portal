@@ -71,6 +71,7 @@ onBeforeUnmount(() => requestId++);
     <div class="product-catalog-layout">
       <aside class="product-sidebar">
         <h1><span aria-hidden="true">⬡</span> 数据产品</h1>
+        <RouterLink class="btn primary wide" to="/learning">在线机器学习 →</RouterLink>
         <nav aria-label="产品分类">
           <button
             :class="{ active: !selectedCategory }"

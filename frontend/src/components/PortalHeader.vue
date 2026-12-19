@@ -23,6 +23,7 @@ const activeCategory = computed(() =>
   ),
 );
 function activeSection(id: string) {
+  if (route.path === "/learning") return id === "products";
   return (
     activeCategory.value?.id === id || activeCategory.value?.parent_id === id
   );
@@ -59,6 +60,7 @@ const extraNavigation = computed(() =>
   ),
 );
 function hasDropdown(id: string) {
+  if (id === "products") return true;
   return (
     id !== "industry" &&
     id !== "resources" &&
@@ -160,6 +162,7 @@ function hasDropdown(id: string) {
             >{{ c.name }}<span v-if="hasDropdown(c.id)">⌄</span></RouterLink
           >
           <div class="dropdown" v-if="hasDropdown(c.id)">
+            <RouterLink v-if="c.id === 'products'" to="/learning">在线机器学习</RouterLink>
             <RouterLink
               v-for="child in state.categories.filter(
                 (x) => x.parent_id === c.id,
