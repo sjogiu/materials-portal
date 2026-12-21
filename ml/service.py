@@ -4,6 +4,7 @@ import csv
 import math
 import os
 import random
+import re
 import time
 from contextlib import asynccontextmanager, suppress
 from io import BytesIO, StringIO
@@ -21,7 +22,7 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
-from sklearn.model_selection import KFold, cross_val_score, train_test_split
+from sklearn.model_selection import GroupKFold, GroupShuffleSplit, KFold, cross_validate, train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVR
@@ -30,6 +31,9 @@ models = Path(os.environ.get("MODEL_DIR", ".runtime/models"))
 slots = BoundedSemaphore(1)
 MAX_ROWS = 2000
 MAX_COLUMNS = 50
+# File limits remain independent of the structured platform import.
+TABLE_ROWS = 5000
+TABLE_COLUMNS = 160
 
 
 def purge_models():
@@ -66,8 +70,8 @@ def check(condition, message):
 
 
 class Table(BaseModel):
-    headers: list[str] = Field(min_length=1, max_length=MAX_COLUMNS)
-    rows: list[list[str]] = Field(min_length=1, max_length=MAX_ROWS)
+    headers: list[str] = Field(min_length=1, max_length=TABLE_COLUMNS)
+    rows: list[list[str]] = Field(min_length=1, max_length=TABLE_ROWS)
 
     @model_validator(mode="after")
     def validate_cells(self):
@@ -75,7 +79,7 @@ class Table(BaseModel):
         check(len(set(self.headers)) == len(self.headers), "列名重复，请检查表头")
         for i, row in enumerate(self.rows, 2):
             check(len(row) == len(self.headers), f"第 {i} 行列数与表头不一致")
-            check(all(len(v) <= 200 for v in row), f"第 {i} 行存在超过 200 字的单元格")
+            check(all(len(v) <= 2000 for v in row), f"第 {i} 行存在超过 2000 字的单元格")
         return self
 
 
@@ -86,6 +90,7 @@ def read_rows(rows):
     for row in rows:
         values = [str(v).strip() if v is not None else "" for v in row]
         if any(values):
+            check(all(len(v) <= 200 for v in values), "上传表格单元格不能超过 200 字")
             data.append(values)
             check(len(data) <= MAX_ROWS, "每次最多导入 2000 行")
     check(data, "表格没有数据行")
@@ -138,6 +143,8 @@ def sample():
 
 class Workflow(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
+    compare: bool = False
+    doiColumn: str | None = None
     table: Table
     features: list[str] = Field(min_length=1, max_length=30)
     target: str
@@ -191,6 +198,38 @@ def numeric(table, fields):
     return values
 
 
+def normalize_doi(value):
+    value = re.sub(r"^(?:doi\s*:\s*|https?://(?:dx\.)?doi\.org/)", "", value.strip().casefold())
+    return value if re.fullmatch(r"10\.\d{4,9}/\S+", value) else ""
+
+
+def split_rows(config):
+    indices = np.arange(len(config.table.rows))
+    if config.doiColumn is None:
+        train, test = train_test_split(indices, test_size=config.test / 100, random_state=config.seed)
+        return train, test, None
+    column = config.doiColumn
+    check(column in config.table.headers and column not in config.features + [config.target],
+          "请选择独立于特征和目标的文献 DOI 列")
+    pos = config.table.headers.index(column)
+    groups = np.array([normalize_doi(row[pos]) for row in config.table.rows], dtype=object)
+    valid = indices[groups != ""]
+    check(len(valid) >= 10, "至少需要 10 行有效 DOI 数据")
+    count = len(set(groups[valid]))
+    check(count > math.ceil(count * config.test / 100), "有效 DOI 分组不足，请增加文献数量")
+    splitter = GroupShuffleSplit(n_splits=1, test_size=config.test / 100, random_state=config.seed)
+    train, test = next(splitter.split(valid, groups=groups[valid]))
+    return valid[train], valid[test], groups
+
+
+def validation_folds(config, train, groups):
+    check(len(train) >= config.folds * 2, "训练样本不足，请减少交叉验证折数")
+    if groups is None:
+        return list(KFold(config.folds, shuffle=True, random_state=config.seed).split(train))
+    check(len(set(groups[train])) >= config.folds, "训练集文献数少于交叉验证折数，请减少折数")
+    return list(GroupKFold(config.folds).split(train, groups=groups[train]))
+
+
 def fit(config):
     algorithm = config.algorithm()
     x = numeric(config.table, config.features)
@@ -200,7 +239,9 @@ def fit(config):
     check(np.unique(y).size > 1, "目标列的值不能全部相同")
     fill = "fill" in config.steps
     check(fill or np.isfinite(x).all(), "特征中有空值，请添加缺失值处理节点")
-    train, test = train_test_split(np.arange(len(y)), test_size=config.test / 100, random_state=config.seed)
+    train, test, groups = split_rows(config)
+    if groups is not None:
+        check(np.unique(y[train]).size > 1, "训练集目标变化不足，请调整划分")
     check(len(test) >= 2 and np.unique(y[test]).size > 1, "测试集样本或目标变化不足，请调整划分")
     check(np.isfinite(x[train]).any(axis=0).all(), "训练集中存在全空特征列")
     pipeline = []
@@ -208,14 +249,32 @@ def fit(config):
         pipeline.append(SimpleImputer(strategy="median", keep_empty_features=True))
     if "scale" in config.steps:
         pipeline.append(StandardScaler())
-    regressor = {
+    regressors = {
         "linear": LinearRegression(),
         "forest": RandomForestRegressor(n_estimators=config.trees, max_depth=config.depth,
                                         random_state=config.seed, n_jobs=1),
         "svr": SVR(C=config.cost, epsilon=config.epsilon, max_iter=100000),
-    }[algorithm]
+    }
+    candidates = list(regressors) if config.compare else [algorithm]
+    comparison = []
+    if config.compare or "cv" in config.steps:
+        folds = validation_folds(config, train, groups)
+        for name in candidates:
+            scores = cross_validate(
+                make_pipeline(*pipeline, regressors[name]), x[train], y[train], cv=folds,
+                scoring={"mae": "neg_mean_absolute_error", "rmse": "neg_root_mean_squared_error"},
+                error_score="raise", n_jobs=1,
+            )
+            comparison.append({
+                "name": name, "mae": float(-scores["test_mae"].mean()),
+                "rmse": float(-scores["test_rmse"].mean()),
+                "folds": (-scores["test_mae"]).tolist(),
+            })
+        comparison.sort(key=lambda item: item["mae"])
+        algorithm = comparison[0]["name"]
+    # Only the winner is fitted on all training rows and evaluated on the holdout.
+    regressor = regressors[algorithm]
     model = make_pipeline(*pipeline, regressor)
-    # Every fold learns its own preprocessing parameters. Holdout rows never enter fit.
     model.fit(x[train], y[train])
     predicted = model.predict(x[test])
     result = {
@@ -224,12 +283,16 @@ def fit(config):
         "rmse": root_mean_squared_error(y[test], predicted),
         "points": [[int(i) + 2, y[i], p] for i, p in zip(test, predicted)],
     }
-    if "cv" in config.steps:
-        check(len(train) >= config.folds * 2, "训练样本不足，请减少交叉验证折数")
-        folds = KFold(config.folds, shuffle=True, random_state=config.seed)
-        scores = cross_val_score(model, x[train], y[train], cv=folds, scoring="neg_mean_absolute_error",
-                                 error_score="raise", n_jobs=1)
-        result["cvMae"] = (-scores).tolist()
+    result["winner"] = algorithm
+    if groups is not None:
+        a, b = set(groups[train]), set(groups[test])
+        result["doiSplit"] = {
+            "column": config.doiColumn, "trainGroups": len(a), "testGroups": len(b),
+            "excludedRows": len(y) - len(train) - len(test), "overlap": len(a & b),
+        }
+    if comparison:
+        result["comparison"] = comparison
+        result["cvMae"] = comparison[0]["folds"]
     if algorithm == "forest":
         result["importance"] = regressor.feature_importances_.tolist()
     return model, result
