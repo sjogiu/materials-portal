@@ -30,6 +30,45 @@ def parse(raw, kind="csv", **kwargs):
 
 
 class RegressionTests(unittest.TestCase):
+    def test_doi_split(self):
+        cfg = workflow()
+        cfg.doiColumn = cfg.table.headers[0]
+        for i, row in enumerate(cfg.table.rows):
+            row[0] = ("doi:10.1234/A" if i % 2 else " https://doi.org/10.1234/a") + str(i // 2)
+        cfg.table.rows[0][0] = ""
+        cfg.table.rows[1][0] = "invalid"
+        train, test, groups = ml.split_rows(cfg)
+        self.assertEqual(groups[2], groups[3])
+        self.assertTrue(set(groups[train]).isdisjoint(groups[test]))
+        self.assertEqual(set(train) | set(test), set(range(2, len(groups))))
+        np.testing.assert_array_equal(test, ml.split_rows(cfg)[1])
+        for a, b in ml.validation_folds(cfg, train, groups):
+            self.assertTrue(set(groups[train[a]]).isdisjoint(groups[train[b]]))
+        result = ml.fit(cfg)[1]
+        self.assertEqual(result["doiSplit"]["excludedRows"], 2)
+        self.assertEqual([p[0] - 2 for p in result["points"]], test.tolist())
+
+    def test_invalid_doi_split(self):
+        cfg = workflow()
+        for column in ("unknown", cfg.target, cfg.features[0], cfg.table.headers[0]):
+            cfg.doiColumn = column
+            with self.assertRaises(HTTPException):
+                ml.split_rows(cfg)
+        for i, row in enumerate(cfg.table.rows):
+            row[0] = f"10.1234/{i % 3}"
+        train, _, groups = ml.split_rows(cfg)
+        with self.assertRaises(HTTPException):
+            ml.validation_folds(cfg, train, groups)
+
+    def test_platform_full_size(self):
+        cfg = workflow()
+        cfg.table = ml.Table(headers=["x", "y"] + [f"c{i}" for i in range(55)],
+                             rows=[[str(i), str(2*i)] + [""]*55 for i in range(3228)])
+        cfg.features, cfg.target, cfg.excluded = ["x"], "y", []
+        model, result = ml.fit(cfg)
+        self.assertEqual(result["trainSize"] + result["testSize"], 3228)
+        self.assertAlmostEqual(model.predict([[123]])[0], 246)
+
     def test_csv_and_excel(self):
         data = parse("\ufeff列一;列二\n1;2\n".encode(), delimiter=";")
         self.assertEqual(data["table"].headers, ["列一", "列二"])
@@ -91,6 +130,18 @@ class RegressionTests(unittest.TestCase):
                 ml.remove(job)
                 with self.assertRaises(HTTPException):
                     ml.predict(job, table)
+
+    def test_automatic_selection_uses_only_training_folds(self):
+        config = workflow()
+        config.compare = True
+        model, first = ml.fit(config)
+        self.assertEqual(len(first["comparison"]), 3)
+        self.assertEqual(first["winner"], min(first["comparison"], key=lambda r: r["mae"])["name"])
+        for index, _, _ in first["points"]:
+            config.table.rows[index - 2][-1] = str(index * 100)
+        _, changed = ml.fit(config)
+        self.assertEqual(first["comparison"], changed["comparison"])
+        self.assertNotEqual(first["mae"], changed["mae"])
 
     def test_retention(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(ml, "models", Path(directory)):
