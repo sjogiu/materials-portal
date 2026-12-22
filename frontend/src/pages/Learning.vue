@@ -157,6 +157,9 @@ function reconnect(rearrange = false) {
 }
 function loadTable(table: Table, filename: string) {
   const c = config.value;
+  delete c.source;
+  delete c.removedDuplicates;
+  delete c.removedTargets;
   c.table = table;
   c.filename = filename;
   c.excluded = [];
@@ -307,9 +310,25 @@ async function openJob(id: string) {
     }
     const job = await api<Detail>(endpoint + "/jobs/" + id);
     if (request !== generation) return;
-    if (current.value?.id !== id) {
+    if (
+      current.value?.id !== id ||
+      (job.config.compare && job.result?.winner)
+    ) {
       config.value = structuredClone(job.config);
-      saved.value = JSON.stringify(job.config);
+      if (job.config.compare && job.result?.winner) {
+        const c = config.value;
+        const winner = job.result.winner;
+        c.steps = c.steps.map((id) => (algorithms.includes(id) ? winner : id));
+        c.positions = layout(c.steps);
+        c.links = connections(c.steps);
+        job.config = {
+          ...job.config,
+          steps: c.steps,
+          links: c.links,
+          positions: c.positions,
+        };
+      }
+      saved.value = JSON.stringify(config.value);
       selected.value = model.value ?? steps.value[0];
       fitCanvas();
     }
@@ -339,7 +358,11 @@ async function save(run: boolean) {
   if (error.value) return;
   busy.value = true;
   try {
-    const job = await send(endpoint + "/jobs?run=" + run, c);
+    // The canvas runs the single model explicitly selected on its graph.
+    const job = await send(endpoint + "/jobs?run=" + run, {
+      ...c,
+      compare: false,
+    });
     await openJob(job.id);
     if (!run && !error.value) notify("已保存至历史任务");
   } catch (e) {
