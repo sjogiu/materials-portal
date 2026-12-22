@@ -25,6 +25,16 @@ export const groups: { name: string; steps: Step[] }[] = [
 export type Table = { headers: string[]; rows: string[][] };
 export type Position = { x: number; y: number };
 export type Config = {
+  compare?: boolean;
+  source?: {
+    id: string;
+    title: string;
+    version: string;
+    templateId: string;
+    importedAt: number;
+  };
+  removedDuplicates?: number;
+  removedTargets?: number;
   title: string;
   table: Table;
   filename: string;
@@ -37,12 +47,22 @@ export type Config = {
   test: number;
   seed: number;
   folds: number;
+  doiColumn?: string;
   trees: number;
   depth: number;
   cost: number;
   epsilon: number;
 };
 export type Result = {
+  doiSplit?: {
+    column: string;
+    trainGroups: number;
+    testGroups: number;
+    excludedRows: number;
+    overlap: number;
+  };
+  winner?: Step;
+  comparison?: { name: Step; mae: number; rmse: number; folds: number[] }[];
   trainSize: number;
   testSize: number;
   r2: number;
@@ -133,6 +153,13 @@ export function validate(c: Config) {
     if (!c.steps.includes(id)) return "请添加「" + components[id] + "」节点";
   if (!c.steps.some((id) => algorithms.includes(id))) return "请选择回归模型";
   if (!c.features.length || !c.target) return "请选择输入特征和目标列";
+  if (
+    c.doiColumn &&
+    (!c.table.headers.includes(c.doiColumn) ||
+      c.features.includes(c.doiColumn) ||
+      c.target === c.doiColumn)
+  )
+    return "请选择独立于特征和目标的文献 DOI 列";
   if (c.features.length > 30) return "最多使用 30 个特征";
   if (c.table.rows.length < 10) return "训练数据至少需要 10 行";
   if (!Number.isInteger(c.test) || c.test < 10 || c.test > 40)
