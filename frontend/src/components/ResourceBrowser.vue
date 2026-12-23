@@ -10,6 +10,7 @@ import {
   directoryPath,
   type Directory,
 } from "../resources";
+import Datasets from "../learning/Datasets.vue";
 import ResourceTreeNode from "./ResourceTreeNode.vue";
 import "../styles/resources.css";
 
@@ -17,7 +18,6 @@ const route = useRoute();
 const router = useRouter();
 const directorySearch = ref("");
 const expanded = ref(new Set<string>());
-const queried = ref(false);
 const filters = reactive({ datasetName: "", templateName: "", creator: "" });
 const selectedId = computed(() => String(route.query.directory || ""));
 const path = computed(() => directoryPath(directories.value, selectedId.value));
@@ -90,7 +90,6 @@ function selectDirectory(id: string) {
   const query = { ...route.query };
   if (id) query.directory = id;
   else delete query.directory;
-  queried.value = false;
   void router.push({ path: categoryPath("resources"), query });
 }
 function queryDatasets() {
@@ -100,14 +99,12 @@ function queryDatasets() {
     if (value) query[key] = value;
     else delete query[key];
   }
-  queried.value = true;
   void router.push({ path: categoryPath("resources"), query });
 }
 function resetFilters() {
   filters.datasetName = "";
   filters.templateName = "";
   filters.creator = "";
-  queried.value = false;
   const query = { ...route.query };
   for (const key of Object.keys(filters)) delete query[key];
   void router.push({ path: categoryPath("resources"), query });
@@ -285,42 +282,15 @@ onMounted(() => {
             >当前分类：{{ selected.name }}</span
           >
           <span id="resource-data-hint"
-            >当前仅展示目录，暂无数据集记录及分类筛选项。</span
+            >选择数据集查看详情及可用分析方式。</span
           >
         </div>
-        <div class="resource-table-scroll">
-          <table class="resource-dataset-table" aria-label="数据集查询结果">
-            <thead>
-              <tr>
-                <th scope="col">序号</th>
-                <th scope="col">数据集名称</th>
-                <th scope="col">科学分类</th>
-                <th scope="col">产业分类</th>
-                <th scope="col">产品代码</th>
-                <th scope="col">数据级别</th>
-                <th scope="col">数据量</th>
-                <th scope="col">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td colspan="8" class="resource-no-data">
-                  <span role="status">{{
-                    queried ? "查询完成，暂无数据" : "暂无数据"
-                  }}</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="resource-dataset-pagination">
-          <span>共 <b>0</b> 条</span>
-          <nav aria-label="数据集分页">
-            <button disabled>上一页</button
-            ><span class="current" aria-current="page">1</span
-            ><button disabled>下一页</button>
-          </nav>
-        </div>
+        <Datasets
+          :directory="selectedId"
+          :name="String(route.query.datasetName || '')"
+          :template-name="String(route.query.templateName || '')"
+          :creator="String(route.query.creator || '')"
+        />
       </section>
     </div>
   </div>
