@@ -54,7 +54,7 @@ const router = createRouter({
     { path: "/account", component: Account, meta: { login: true } },
     {
       path: "/learning",
-      component: () => import("./pages/Learning.vue"),
+      component: () => import("./pages/Studio.vue"),
       meta: { login: true },
     },
     { path: "/feedback", component: Feedback },
@@ -102,8 +102,13 @@ router.beforeEach(async (to, from) => {
     return false;
   }
   if (to.meta.operator && !state.user.authenticated) return "/operator/login";
-  if (to.path === "/learning" && !state.user.authenticated)
+  if (to.path === "/learning" && !state.user.authenticated) {
+    const id = String(to.query.dataset ?? "");
+    if (/^[0-9]{1,24}$/.test(id))
+      sessionStorage.setItem("learning.dataset", id);
+    else sessionStorage.removeItem("learning.dataset");
     return { path: "/login", query: { entry: "learning" } };
+  }
   if (to.meta.login && !state.user.authenticated) return "/login";
   if (to.meta.operator && state.user.role !== "OPERATOR") {
     notify("仅操作员可以访问内容管理", true);

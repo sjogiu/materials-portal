@@ -1,0 +1,205 @@
+.studio {
+  max-width: 1240px;
+  font-size: 15px;
+  min-height: 60vh;
+}
+.st-head,
+.studio footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  flex-wrap: wrap;
+}
+.st-head button {
+  font-size: 23px;
+  font-weight: bold;
+  color: #123b70;
+}
+.st-head a {
+  color: #1763aa;
+}
+.st-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 38px 5%;
+  background: linear-gradient(118deg, #103865, #125896 60%, #147373);
+  color: white;
+  border-radius: 16px;
+}
+.st-hero h1 {
+  font-size: clamp(24px, 3vw, 36px);
+  margin: 10px 0;
+}
+.st-hero svg {
+  width: 34%;
+}
+.st-hero small,
+.st-hero p {
+  color: #d5ebff;
+}
+.st-hero small {
+  letter-spacing: 0.12em;
+}
+.st-hero button {
+  margin: 18px 20px 0 0;
+  padding: 10px 16px;
+}
+.st-hero button + button {
+  color: white;
+  border: 1px solid #ffffff70;
+  border-radius: 5px;
+}
+.st-actions,
+.st-cols,
+.st-fields {
+  display: grid;
+  gap: 18px;
+  margin: 20px 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.st-cols {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.st-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 10px;
+}
+.st-actions button,
+.studio .sheet,
+.st-choice,
+.st-box {
+  border: 1px solid #d8e5f1;
+  background: white;
+  padding: 22px;
+  border-radius: 12px;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.st-box,
+.st-actions button:hover,
+.st-choice[aria-pressed="true"] {
+  background: #f1f8ff;
+  border-color: #448bc7;
+}
+.st-actions b,
+.st-choice b {
+  font-size: 17px;
+  color: #175993;
+}
+.st-actions span,
+.st-choice span {
+  display: block;
+  color: #60758c;
+  font-size: 14px;
+  margin-top: 8px;
+  line-height: 1.7;
+}
+.studio ol {
+  display: flex;
+  padding: 0;
+  list-style: none;
+  background: #f1f6fc;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.studio ol li {
+  flex: 1;
+  text-align: center;
+  padding: 15px 0;
+}
+.studio ol .active {
+  background: #155d9e;
+  color: white;
+}
+.studio ol .done {
+  color: #057870;
+  background: #e3f5f3;
+}
+.studio summary {
+  cursor: pointer;
+  padding: 15px 0;
+  color: #21639d;
+  font-weight: 600;
+}
+.studio footer {
+  justify-content: flex-end;
+  margin-bottom: 0;
+}
+.studio .sheet p {
+  margin: 12px 0;
+}
+.studio .ml-tabs {
+  margin: 12px 0 20px;
+}
+.studio .ml-tabs button:not(.active) {
+  color: #52697e;
+}
+.studio .sheet input:not([type="checkbox"]),
+.studio select {
+  width: 100%;
+  min-width: 0;
+}
+.studio .ml-job {
+  margin-top: 4px;
+}
+.studio .ml-error {
+  position: sticky;
+  top: 6px;
+  z-index: 4;
+}
+.studio .ml-check {
+  cursor: pointer;
+}
+.studio .ml-inline {
+  margin: 4px 0 15px;
+}
+@media (max-width: 760px) {
+  .st-hero svg {
+    display: none;
+  }
+  .st-actions,
+  .st-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .studio .sheet,
+  .st-actions button,
+  .st-box {
+    padding: 14px;
+  }
+  .studio ol li {
+    font-size: 12px;
+  }
+  .studio .ml-tabs {
+    gap: 8px;
+    padding: 0;
+  }
+  .st-hero button {
+    margin-right: 8px;
+  }
+  .st-head button {
+    font-size: 19px;
+  }
+}
+
+@media print {
+  body:has(.studio) .portal-shell > :not(main),
+  .studio .st-head,
+  .studio ol,
+  .studio nav,
+  .studio button {
+    display: none !important;
+  }
+  .studio .sheet {
+    border: none;
+    padding: 0;
+  }
+  .studio .insights,
+  .studio .ml-report {
+    break-inside: avoid;
+  }
+}
