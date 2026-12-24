@@ -16,6 +16,8 @@ export function profile(table: Table) {
       min: q(0),
       max: q(1),
       empty: table.rows.length - raw.length,
+      low: q(0.25) - gap,
+      high: q(0.75) + gap,
       unusual: numeric
         ? values.filter((v) => v < q(0.25) - gap || v > q(0.75) + gap).length
         : 0,
@@ -27,9 +29,11 @@ export function clean(
   target: string,
   dropMissing: boolean,
   unique: boolean,
+  excluded: ReadonlySet<number> = new Set(),
 ) {
   const i = table.headers.indexOf(target);
-  const kept = table.rows.filter(
+  const included = table.rows.filter((_, j) => !excluded.has(j));
+  const kept = included.filter(
     (row) => !dropMissing || i < 0 || !missing(row[i]),
   );
   const known = new Set<string>();
@@ -41,7 +45,7 @@ export function clean(
   });
   return {
     table: { headers: table.headers, rows },
-    removedTargets: table.rows.length - kept.length,
+    removedTargets: included.length - kept.length,
     removedDuplicates: kept.length - rows.length,
   };
 }
@@ -66,4 +70,16 @@ export function correlations(table: Table, features: string[], target: string) {
     }
     return { name, value: xx && yy ? xy / Math.sqrt(xx * yy) : null };
   });
+}
+export function related(table: Table, features: string[]) {
+  const pairs: string[] = [];
+  if (features.length > 30) return pairs;
+  features.forEach((name, i) => {
+    for (const p of correlations(table, features.slice(i + 1), name))
+      if (p.value != null && Math.abs(p.value) >= 0.95)
+        pairs.push(
+          name + " 与 " + p.name + "（r = " + p.value.toFixed(3) + "）",
+        );
+  });
+  return pairs;
 }
