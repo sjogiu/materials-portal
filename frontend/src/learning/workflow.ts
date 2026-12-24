@@ -33,6 +33,16 @@ export type Config = {
     templateId: string;
     importedAt: number;
   };
+  preparation?: ReturnType<typeof import("./prepare").prepare>["preparation"];
+  cleaning?: {
+    rowsBefore: number;
+    rowsAfter: number;
+    duplicates: boolean;
+    missingTarget: boolean;
+    removed: number[];
+    fill: boolean;
+    scale: boolean;
+  }[];
   removedDuplicates?: number;
   removedTargets?: number;
   title: string;
