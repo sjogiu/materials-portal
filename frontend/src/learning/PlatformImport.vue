@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from "vue";
 import { api, send } from "../api";
-import { endpoint, type Table, type Config } from "./workflow";
+import { endpoint } from "./workflow";
+import type { Draft } from "./prepare";
 import Datasets from "./Datasets.vue";
 const props = defineProps<{ initial?: string }>();
 const emit = defineEmits<{
-  loaded: [data: Table, name: string, kind: "file", origin: Config["source"]];
+  preview: [draft: Draft];
 }>();
 const localTest = ["localhost", "127.0.0.1"].includes(location.hostname);
 const base = endpoint + "/platform";
@@ -59,15 +60,15 @@ async function load() {
   busy.value = "正在逐页读取并校验全部记录，请稍候…";
   try {
     const path = status.value?.connected ? base : endpoint;
-    const { table, source } = await send(path + "/datasets/" + pending.value);
-    if (active)
-      emit("loaded", table, source.title, "file", {
-        id: source.id,
-        title: source.title,
-        templateId: source.templateId,
-        version: source.version,
-        importedAt: Date.now(),
-      });
+    const draft: Draft = await send(
+      path + "/datasets/" + pending.value + "?preview=true",
+    );
+    if (active) {
+      if (!("id" in draft.source) || !draft.paths)
+        throw Error("请刷新页面并确认导入服务版本");
+      draft.source.importedAt = Date.now();
+      emit("preview", draft);
+    }
   } catch (e) {
     await refresh();
     throw e;
@@ -160,7 +161,7 @@ onMounted(() =>
       @submit.prevent="run('正在验证账号…', connect)"
       autocomplete="off"
     >
-      <p v-if="pending">连接后将自动导入选中的数据集。</p>
+      <p v-if="pending">连接后将预览选中数据集的字段。</p>
       <p class="warning" v-if="status?.insecure && localTest">
         本机测试 · 平台使用 HTTP，密码摘要和令牌可能被截获，请使用测试账号。
       </p>
@@ -196,7 +197,7 @@ onMounted(() =>
         </button>
       </div>
       <button type="submit" class="ml-btn primary" :disabled="!!busy || !img">
-        {{ pending ? "登录并导入" : "登录并连接" }}
+        {{ pending ? "登录并预览" : "登录并连接" }}
       </button>
       <button
         type="button"

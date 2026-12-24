@@ -158,6 +158,9 @@ function reconnect(rearrange = false) {
 function loadTable(table: Table, filename: string) {
   const c = config.value;
   delete c.source;
+  delete c.preparation;
+  delete c.cleaning;
+  delete c.doiColumn;
   delete c.removedDuplicates;
   delete c.removedTargets;
   c.table = table;

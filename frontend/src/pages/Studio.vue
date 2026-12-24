@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   ref,
+  shallowRef,
   computed,
   watch,
   onBeforeUnmount,
@@ -24,7 +25,9 @@ import {
   type Job,
   type Step,
 } from "../learning/workflow";
-import { clean, profile, missing } from "../learning/quality";
+import { clean, profile, missing, related } from "../learning/quality";
+import PrepareDataset from "../learning/PrepareDataset.vue";
+import { identifier, methods, type Draft } from "../learning/prepare";
 import TableImport from "../learning/TableImport.vue";
 import ModelResults from "../learning/ModelResults.vue";
 import PlatformImport from "../learning/PlatformImport.vue";
@@ -46,20 +49,77 @@ const config = ref<Config>(defaults()),
   fill = ref(true),
   scale = ref(true),
   model = ref<Step>("forest");
-const steps = ["选择数据", "定义任务", "智能建模", "分析报告"];
+const steps = [
+  "选择数据",
+  "解析字段",
+  "质量诊断",
+  "定义任务",
+  "智能建模",
+  "分析报告",
+];
+const draft = shallowRef<Draft>();
+const excluded = ref<number[]>([]);
+const inspect = ref("");
+const outlierPage = ref(0);
+watch(inspect, () => (outlierPage.value = 0));
+function preview(data: Draft) {
+  config.value = defaults();
+  draft.value = data;
+  go(2);
+}
+function local(data: Table, name: string) {
+  preview({
+    source: { title: name },
+    paths: data.headers.map((h) => [h]),
+    rows: data.rows.map((row) => Object.fromEntries(row.entries())),
+    skipped: {},
+  });
+}
+function accept(data: Table, plan: Config["preparation"]) {
+  const d = draft.value!;
+  load(
+    data,
+    d.source.title,
+    source.value === "示例数据" ? "sample" : "file",
+    "id" in d.source ? d.source : undefined,
+  );
+  config.value.preparation = plan;
+  if (plan?.repeats && doiColumns.value.length === 1)
+    config.value.doiColumn = doiColumns.value[0];
+  go(3);
+}
 const table = computed(() => config.value.table);
 const doiColumns = computed(() =>
   table.value.headers.filter((h) => /doi/i.test(h)),
 );
+const suspects = computed(() => {
+  const i = table.value.headers.indexOf(inspect.value);
+  const f = stats.value[i];
+  return !f?.numeric
+    ? []
+    : table.value.rows.flatMap((r, j) =>
+        !missing(r[i]) && (+r[i] < f.low || +r[i] > f.high)
+          ? [{ j, v: r[i] }]
+          : [],
+      );
+});
 const stats = computed(() => profile(table.value));
 const targets = computed(() =>
-  stats.value.filter((x) => x.numeric && x.min !== x.max),
+  stats.value.filter(
+    (x) => x.numeric && x.min !== x.max && !identifier(x.name),
+  ),
 );
 const usable = computed(() =>
   targets.value.filter((x) => x.name !== config.value.target),
 );
 const quality = computed(() =>
-  clean(table.value, config.value.target, dropMissing.value, unique.value),
+  clean(
+    table.value,
+    config.value.target,
+    stage.value !== 3 && dropMissing.value,
+    unique.value,
+    new Set(excluded.value),
+  ),
 );
 const duplicateCount = computed(
   () => clean(table.value, "", false, true).removedDuplicates,
@@ -67,6 +127,15 @@ const duplicateCount = computed(
 const targetMissing = computed(
   () => stats.value.find((x) => x.name === config.value.target)?.empty || 0,
 );
+const highlyRelated = computed(() =>
+  related(quality.value.table, config.value.features),
+);
+function recommend() {
+  dropMissing.value = true;
+  fill.value = true;
+  scale.value = true;
+  unique.value = false;
+}
 const running = computed(
   () => job.value && ["queued", "running"].includes(job.value.status),
 );
@@ -98,11 +167,13 @@ async function history() {
 function home() {
   cancel();
   job.value = undefined;
+  draft.value = undefined;
   go(0);
   history();
   if (route.query.dataset) router.replace("/learning");
 }
 function start(name = "平台数据集") {
+  draft.value = undefined;
   initialDataset.value = "";
   cancel();
   job.value = undefined;
@@ -133,12 +204,13 @@ function load(
     .filter((x) => !/^(编号|id|序号)$/i.test(x.name))
     .map((x) => x.name)
     .slice(0, origin ? 3 : 30);
-  unique.value = !origin;
+  excluded.value = [];
+  inspect.value = "";
+  unique.value = false;
   dropMissing.value = !!origin;
   fill.value = true;
   scale.value = true;
   model.value = "forest";
-  go(2);
 }
 async function pick() {
   const token = ++epoch;
@@ -146,7 +218,7 @@ async function pick() {
   error.value = "";
   try {
     const data = await api<Table>(endpoint + "/sample");
-    if (epoch === token) load(data, "钛合金模拟数据", "sample");
+    if (epoch === token) local(data, "钛合金模拟数据");
   } catch (e) {
     if (epoch === token) error.value = (e as Error).message;
   } finally {
@@ -167,9 +239,17 @@ function setup() {
     )
   )
     return (error.value = "特征有缺失值，请开启中位数填补");
+  if (
+    new Set(
+      quality.value.table.rows.map((r) =>
+        Number(r[c.table.headers.indexOf(c.target)]),
+      ),
+    ).size < 2
+  )
+    return (error.value = "清洗后目标值无变化，请检查选择和排除项");
   if (quality.value.table.rows.length < 10)
     return (error.value = "清洗后至少需 10 行数据");
-  go(3);
+  go(5);
 }
 function snapshot() {
   const c = config.value;
@@ -186,6 +266,18 @@ function snapshot() {
   const result: Config = {
     ...c,
     ...quality.value,
+    cleaning: [
+      ...(c.cleaning || []),
+      {
+        rowsBefore: c.table.rows.length,
+        rowsAfter: quality.value.table.rows.length,
+        duplicates: unique.value,
+        missingTarget: dropMissing.value,
+        removed: excluded.value.map((i) => i + 1),
+        fill: fill.value,
+        scale: scale.value,
+      },
+    ],
     removedDuplicates:
       (c.removedDuplicates || 0) + quality.value.removedDuplicates,
     removedTargets: (c.removedTargets || 0) + quality.value.removedTargets,
@@ -207,6 +299,8 @@ function snapshot() {
 async function save(run: boolean) {
   const c = snapshot();
   error.value = validate(c);
+  if (new TextEncoder().encode(JSON.stringify(c)).length > 3000000)
+    error.value = "任务超过 3 MB，请返回减少字段";
   if (error.value) return;
   if (
     !c.doiColumn &&
@@ -251,6 +345,9 @@ async function open(id: string, poll = false) {
     job.value = j;
     const c = structuredClone(j.config);
     if (!c.table || !Array.isArray(c.steps)) throw Error("任务格式异常");
+    draft.value = undefined;
+    excluded.value = [];
+    inspect.value = "";
     config.value = c;
     fill.value = c.steps.includes("fill");
     scale.value = c.steps.includes("scale");
@@ -259,10 +356,10 @@ async function open(id: string, poll = false) {
     model.value = c.steps.find((x) => algorithms.includes(x)) || "forest";
     report.value = "评估报告";
     if (j.status === "draft") {
-      go(2);
+      go(4);
       return;
     }
-    go(4);
+    go(6);
     if (running.value) timer = window.setTimeout(() => open(id, true), 2000);
     if (j.error_message) error.value = j.error_message;
   } catch (e) {
@@ -355,16 +452,16 @@ watch(
           "
         >
           <b>02　钛合金示例</b><span>120 组模拟成分与弹性模量</span></button
-        ><button @click="go(5)">
+        ><button @click="go(7)">
           <b>03　我的实验 · {{ jobs.length }}</b
           ><span>恢复草稿、查看报告或预测</span>
         </button>
       </div>
     </template>
-    <section class="sheet" v-if="!stage || stage === 5">
+    <section class="sheet" v-if="!stage || stage === 7">
       <div class="ml-inline">
         <h2>{{ stage ? "我的实验" : "最近实验" }}</h2>
-        <button class="ml-btn" @click="stage ? history() : go(5)">
+        <button class="ml-btn" @click="stage ? history() : go(7)">
           {{ stage ? "刷新" : "查看全部 →" }}
         </button>
       </div>
@@ -422,17 +519,25 @@ watch(
             v-else-if="source === '平台数据集'"
             :key="initialDataset"
             :initial="initialDataset"
-            @loaded="load"
+            @preview="preview"
           />
-          <TableImport
-            v-else-if="source === '本地上传'"
-            @loaded="(t, n) => load(t, n)"
-          />
+          <TableImport v-else-if="source === '本地上传'" @loaded="local" />
           <div v-else>
             <p>钛合金示例 · 120 行模拟数据，仅用于演示。</p>
             <button class="ml-btn primary" @click="pick()">使用示例</button>
           </div>
         </template>
+        <PrepareDataset
+          v-else-if="stage === 2 && draft"
+          :draft="draft"
+          :previous="config.preparation"
+          @back="
+            initialDataset = '';
+            draft = undefined;
+            go(1);
+          "
+          @confirm="accept"
+        />
         <template v-else>
           <div class="ml-inline">
             <strong>{{ config.filename }}</strong
@@ -445,9 +550,54 @@ watch(
             {{ config.source.version || "未标注" }} ·
             {{ new Date(config.source.importedAt).toLocaleString() }}
           </p>
-          <template v-if="stage === 2">
-            <div class="st-cols">
-              <div>
+          <details v-if="config.preparation">
+            <summary>
+              处理记录 · 原始 {{ config.preparation.originalRows }} 行 ×
+              {{ config.preparation.originalColumns }} 列 → 解析后
+              {{ config.preparation.outputRows }} 行 ×
+              {{ table.headers.length }} 列
+            </summary>
+            <p v-for="(v, k) in config.preparation.skipped" :key="k">
+              {{ k }} · {{ v }} 次
+            </p>
+            <div class="ml-scroll" style="max-height: 300px; overflow: auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>字段路径</th>
+                    <th>方式</th>
+                    <th>输出列</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="p in config.preparation.plan" :key="p.field">
+                    <td>{{ p.path.join(" / ") }}</td>
+                    <td>{{ methods[p.mode] }}</td>
+                    <td>{{ p.columns.join("，") }}</td>
+                  </tr>
+                  <tr
+                    v-for="(p, i) in config.preparation.ignored"
+                    :key="'skip' + i"
+                  >
+                    <td>{{ p.join(" / ") }}</td>
+                    <td>忽略</td>
+                    <td>—</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-for="(a, i) in config.cleaning" :key="i">
+              {{ a.rowsBefore }} → {{ a.rowsAfter }} 行 ·
+              {{ a.duplicates ? "去重" : "保留重复" }} ·
+              {{ a.missingTarget ? "排除目标缺失" : "保留目标缺失" }} ·
+              {{ a.fill ? "训练集填补" : "不填补" }} ·
+              {{ a.scale ? "标准化" : "不标准化" }} · 手动排除行号
+              {{ a.removed.join("、") || "无" }}
+            </p>
+          </details>
+          <template v-if="stage === 3 || stage === 4">
+            <div :class="{ 'st-cols': stage === 4 }">
+              <div v-if="stage === 4">
                 <h2>希望预测哪项材料性能？</h2>
                 <label
                   >预测目标<select
@@ -481,35 +631,98 @@ watch(
               <div class="st-box">
                 <h2>数据质量检查</h2>
                 <p>
-                  缺失单元格 {{ stats.reduce((s, x) => s + x.empty, 0) }} 个 ·
-                  重复 {{ duplicateCount }} 行
+                  常量数值列
+                  {{
+                    stats.filter((f) => f.numeric && f.min === f.max).length
+                  }}
+                  个 · 疑似异常值
+                  {{ stats.reduce((n, f) => n + f.unusual, 0) }} 个 · 已手动排除
+                  {{ excluded.length }} 行
                 </p>
-                <label class="ml-check"
-                  ><input
-                    type="checkbox"
-                    v-model="unique"
-                  />移除完全重复的行</label
-                >
-                <label class="ml-check" v-if="targetMissing"
-                  ><input
-                    type="checkbox"
-                    v-model="dropMissing"
-                  />移除目标缺失行（{{ targetMissing }}）</label
-                >
-                <label class="ml-check"
-                  ><input
-                    type="checkbox"
-                    v-model="fill"
-                  />用训练集列中位数填补缺失特征</label
-                >
-                <label class="ml-check"
-                  ><input type="checkbox" v-model="scale" />Z-Score
-                  标准化</label
-                >
+                <p>
+                  推荐排除目标缺失，按训练集填补并标准化。保留重复和疑似异常，供人工判断。
+                </p>
+                <button class="ml-btn" @click="recommend">应用推荐方案</button>
+                <details :open="stage === 4">
+                  <summary>自定义处理</summary>
+                  <p>
+                    缺失单元格 {{ stats.reduce((s, x) => s + x.empty, 0) }} 个 ·
+                    重复 {{ duplicateCount }} 行
+                  </p>
+                  <label class="ml-check"
+                    ><input
+                      type="checkbox"
+                      v-model="unique"
+                    />移除完全重复的行</label
+                  >
+                  <label class="ml-check" v-if="stage !== 3 && targetMissing"
+                    ><input
+                      type="checkbox"
+                      v-model="dropMissing"
+                    />移除目标缺失行（{{ targetMissing }}）</label
+                  >
+                  <label class="ml-check"
+                    ><input
+                      type="checkbox"
+                      v-model="fill"
+                    />用训练集列中位数填补缺失特征</label
+                  >
+                  <label class="ml-check"
+                    ><input type="checkbox" v-model="scale" />Z-Score
+                    标准化</label
+                  >
+                </details>
+                <p v-if="stage === 4 && highlyRelated.length">
+                  高度相关特征（仅供检查） ·
+                  {{ highlyRelated.slice(0, 5).join("；") }}，共
+                  {{ highlyRelated.length }} 对
+                </p>
                 <b>清洗后 {{ quality.table.rows.length }} 行</b>
+                <p v-if="stage === 3">
+                  目标缺失行将在下一步选择预测目标后统计与处理。
+                </p>
               </div>
             </div>
-            <details open>
+            <details v-if="stage === 3 && stats.some((x) => x.unusual)">
+              <summary>逐条检查疑似异常值 · 可撤销排除</summary>
+              <select v-model="inspect" aria-label="检查异常字段">
+                <option value="">选择字段</option>
+                <option
+                  v-for="f in stats.filter((x) => x.unusual)"
+                  :key="f.name"
+                >
+                  {{ f.name }}
+                </option>
+              </select>
+              <label
+                v-for="x in suspects.slice(
+                  outlierPage * 20,
+                  outlierPage * 20 + 20,
+                )"
+                :key="x.j"
+                class="ml-check"
+                ><input type="checkbox" :value="x.j" v-model="excluded" />排除第
+                {{ x.j + 1 }} 行 · 值 {{ x.v }}</label
+              >
+              <button
+                class="ml-btn"
+                :disabled="!outlierPage"
+                @click="outlierPage--"
+              >
+                上一页
+              </button>
+              <button
+                class="ml-btn"
+                :disabled="(outlierPage + 1) * 20 >= suspects.length"
+                @click="outlierPage++"
+              >
+                下一页
+              </button>
+              <button class="ml-btn" @click="excluded = []">
+                撤销全部手动排除
+              </button>
+            </details>
+            <details :open="stage === 3">
               <summary>
                 字段概览 · 异常值按 1.5 倍四分位距提示，不自动删除
               </summary>
@@ -559,13 +772,20 @@ watch(
               </div>
             </details>
             <footer>
-              <button class="ml-btn" @click="go(1)">重新选择</button
-              ><button class="ml-btn primary" @click="setup">
+              <button
+                class="ml-btn"
+                @click="go(stage === 4 ? 3 : draft ? 2 : 1)"
+              >
+                上一步
+              </button>
+              <button v-if="stage === 3" class="ml-btn primary" @click="go(4)">
+                下一步 · 定义任务 →</button
+              ><button v-else class="ml-btn primary" @click="setup">
                 下一步 · 智能建模 →
               </button>
             </footer>
           </template>
-          <template v-if="stage === 3">
+          <template v-if="stage === 5">
             <label
               >实验名称<input v-model="config.title" maxlength="80"
             /></label>
@@ -630,6 +850,12 @@ watch(
                 </select></label
               >
             </div>
+            <p
+              v-if="config.preparation?.repeats && !config.doiColumn"
+              class="ml-error"
+            >
+              按行展开的数据存在同源记录，按行随机划分可能高估模型表现。
+            </p>
             <p v-if="config.doiColumn">
               按文献数量划分，同一 DOI
               的记录始终在同一组。交叉验证也按文献分组。缺失或格式无效的 DOI
@@ -660,7 +886,7 @@ watch(
               用于最终评估
             </p>
             <footer>
-              <button class="ml-btn" @click="go(2)">上一步</button
+              <button class="ml-btn" @click="go(4)">上一步</button
               ><button class="ml-btn" :disabled="busy" @click="save(false)">
                 保存草稿</button
               ><button
@@ -672,10 +898,10 @@ watch(
               </button>
             </footer></template
           >
-          <template v-if="stage === 4 && job">
+          <template v-if="stage === 6 && job">
             <div class="ml-inline">
               <h2>{{ job.title }} · {{ statuses[job.status] }}</h2>
-              <button v-if="!running" class="ml-btn" @click="go(2)">
+              <button v-if="!running" class="ml-btn" @click="go(4)">
                 调整参数重新分析
               </button>
             </div>
