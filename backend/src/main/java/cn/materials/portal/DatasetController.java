@@ -68,16 +68,24 @@ class DatasetController {
   }
 
   @PostMapping("/api/account/learning/platform/datasets/{id}")
-  Object personal(@PathVariable String id, HttpServletRequest request) {
-    return platform.load(session(request, "read", 10), id);
+  Object personal(
+    @PathVariable String id,
+    HttpServletRequest request,
+    @RequestParam(defaultValue = "false") boolean preview
+  ) {
+    return platform.load(session(request, "read", 10), id, preview);
   }
 
   @PostMapping("/api/account/learning/datasets/{id}")
-  Object importTable(@PathVariable String id, HttpServletRequest request) {
+  Object importTable(
+    @PathVariable String id,
+    HttpServletRequest request,
+    @RequestParam(defaultValue = "false") boolean preview
+  ) {
     auth.rate(
       "learning-dataset:" + str(auth.requireUser(request), "user_id"),
       10
     );
-    return datasets.table(id);
+    return datasets.table(id, null, preview);
   }
 }

@@ -125,18 +125,26 @@ class PlatformSessions {
   }
 
   Map<String, Object> load(String sid, String key) {
+    return load(sid, key, false);
+  }
+
+  Map<String, Object> load(String sid, String key, boolean preview) {
     var session = sessions.get(sid);
     require(valid(session), 403, "请先连接数据平台，已过期的连接需要重新登录");
     require(running.add(sid), 409, "当前已有导入任务");
     try {
-      return datasets.table(key, () -> {
-        require(
-          valid(session) && sessions.get(sid) == session,
-          409,
-          "数据平台连接已变更，请重新导入"
-        );
-        return session.value;
-      });
+      return datasets.table(
+        key,
+        () -> {
+          require(
+            valid(session) && sessions.get(sid) == session,
+            409,
+            "数据平台连接已变更，请重新导入"
+          );
+          return session.value;
+        },
+        preview
+      );
     } catch (ResponseStatusException e) {
       if (
         e.getStatusCode().value() == 403 &&

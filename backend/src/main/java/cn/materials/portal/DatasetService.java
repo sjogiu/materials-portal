@@ -235,12 +235,13 @@ class DatasetService {
   }
 
   Map<String, Object> table(String key) {
-    return table(key, null);
+    return table(key, null, false);
   }
 
   Map<String, Object> table(
     String key,
-    java.util.function.Supplier<String> token
+    java.util.function.Supplier<String> token,
+    boolean preview
   ) {
     var d = detail(key);
     require(d.readable(), 403, "该数据集只公开元数据");
@@ -258,6 +259,7 @@ class DatasetService {
       "仅支持公开公益数据集，其他资源需要单独授权"
     );
     var fields = new LinkedHashSet<String>();
+    var draft = new DatasetPreview();
     var rows = new ArrayList<Map<String, String>>();
     var visited = new HashSet<String>();
     int total = -1,
@@ -318,8 +320,12 @@ class DatasetService {
           422,
           "记录所属数据集不一致"
         );
-        var values = new LinkedHashMap<String, String>();
         var content = row.path("content");
+        if (preview) {
+          draft.add(content);
+          continue;
+        }
+        var values = new LinkedHashMap<String, String>();
         if (content.has("object") && content.path("object").has("blocks")) {
           flatten(content.path("object").path("blocks"), "材料 / ", values, 0);
           blocks(content.path("operations"), "操作", values);
@@ -336,10 +342,11 @@ class DatasetService {
         );
         rows.add(values);
       }
-      if (rows.size() == total) {
-        require(!fields.isEmpty(), 422, "没有可分析的非空字段");
+      if (visited.size() == total) {
         if (token != null) token.get();
         require(d.equals(detail(key)), 409, "导入期间数据版本发生变化，请重试");
+        if (preview) return draft.finish(d);
+        require(!fields.isEmpty(), 422, "没有可分析的非空字段");
         var payload = Map.<String, Object>of(
           "source",
           d,
@@ -370,7 +377,7 @@ class DatasetService {
         }
         return payload;
       }
-      require(rows.size() < total, 422, "平台行数不匹配");
+      require(visited.size() < total, 422, "平台行数不匹配");
     }
     throw fail(422, "数据分页未完整返回");
   }
