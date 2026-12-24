@@ -164,7 +164,8 @@ class DatasetTest {
   void httpLoginRequiresExplicitProductionOptInAndExactEndpoints() {
     var json = new ObjectMapper();
     var env = new MockEnvironment().withProperty(
-      "app.resources.base-url", "http://171.221.175.91:50003"
+      "app.resources.base-url",
+      "http://171.221.175.91:50003"
     );
     var target = new DatasetService(json, new ResourceService(json, env), "");
     ReflectionTestUtils.setField(target, "production", true);
@@ -190,7 +191,43 @@ class DatasetTest {
     ReflectionTestUtils.setField(other, "allowHttpLogin", true);
     assertFalse(other.available());
     env.setProperty("app.resources.base-url", "https://example.org");
-    assertTrue(new DatasetService(json, new ResourceService(json, env), "").available());
+    assertTrue(
+      new DatasetService(json, new ResourceService(json, env), "").available()
+    );
+  }
+
+  @Test
+  void previewIsolatesComplexFieldsAndRetainsArrayPositions() throws Exception {
+    var draft = new DatasetPreview();
+    var json = new ObjectMapper();
+    draft.add(
+      json.readTree(
+        """
+        {"object":{"blocks":{"名称":"原值"," 名称 ":"另一个","_hide":"secret",
+        "组":[{"值":2,"电话":"secret"},{},{"值":4}],"温度":[1,null,2],"嵌套":[[1,2]]}},
+        "operations":[{"id":"x","blocks":{"时间":5}},{"id":"x","blocks":{"时间":6}}]}
+        """
+      )
+    );
+    draft.add(
+      json.valueToTree(
+        Map.of("长字段".repeat(50), "ok", "超长", "a".repeat(2001))
+      )
+    );
+    var result = json.valueToTree(draft.finish("test"));
+    assertFalse(result.toString().contains("secret"));
+    assertEquals(7, result.path("paths").size());
+    var row = result.path("rows").get(0);
+    assertEquals(
+      List.of("2", "", "4"),
+      json.convertValue(row.get("2"), List.class)
+    );
+    assertEquals(
+      List.of("1", "", "2"),
+      json.convertValue(row.get("3"), List.class)
+    );
+    assertEquals("6", row.get("5").asText());
+    assertEquals(3, result.path("skipped").size());
   }
 
   @Test
@@ -265,7 +302,14 @@ class DatasetTest {
       ),
       table.get("headers")
     );
+    pages.set(0);
+    var preview = sessions.load("first", "123", true);
+    assertEquals(3228, ((List<?>) preview.get("rows")).size());
+    assertEquals(65, pages.get());
     repeat = true;
+    assertThrows(ResponseStatusException.class, () ->
+      sessions.load("first", "123", true)
+    );
     assertThrows(ResponseStatusException.class, () ->
       sessions.load("first", "123")
     );
