@@ -27,7 +27,7 @@
 ### 运行配置
 
 - 生产环境为 RESOURCE_BASE_URL 配置可信的数据平台 HTTPS 根地址，并确认该服务允许个人账号接入和数据再利用。使用 HTTPS 访问门户。个人登录不需要 DATASET_READ_AUTHORIZATION，原只读服务授权接口仍可使用。RESOURCE_AUTHORIZATION 仅用于资源目录和统计。
-- 当前默认上游使用 HTTP，个人登录默认关闭。仅本机受控测试可设置 DATASET_LOCAL_HTTP=true 且 Java 显式绑定 server.address=127.0.0.1，限定测试地址 http://171.221.175.91:50003。浏览器通过 localhost 或 127.0.0.1 访问。该开关不在生产 Compose 中透传。HTTP 上游会暴露密码摘要和会话令牌，仅使用获准的测试账号。
+- 当前默认上游使用 HTTP，个人登录默认关闭。本机受控测试可设置 DATASET_LOCAL_HTTP=true 且 Java 显式绑定 server.address=127.0.0.1，限定测试地址 http://171.221.175.91:50003。浏览器通过 localhost 或 127.0.0.1 访问。该开关不在生产 Compose 中透传。生产环境如经授权临时启用 HTTP 个人登录，须同时满足 APP_ORIGIN=https://www.biomatbd.cn、RESOURCE_BASE_URL=http://171.221.175.91:50003 和 DATASET_ALLOW_HTTP_LOGIN=true。此时密码摘要和令牌在上游连接中可能被截获。只读服务凭据仍限定 HTTPS。将开关设为 false 后重建后端即可关闭，并检查 Web 到后端的连接。
 - 个人接口位于 /api/account/learning/platform 下。GET 根路径查询状态，POST /captcha、/connect、/disconnect 管理连接，POST /datasets/{id} 执行导入。所有写请求使用门户 CSRF 校验。
 
 ### 数据范围与验证

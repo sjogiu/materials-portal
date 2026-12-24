@@ -9,6 +9,7 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 class DatasetTest {
@@ -157,6 +158,39 @@ class DatasetTest {
   @AfterEach
   void close() {
     http.stop(0);
+  }
+
+  @Test
+  void httpLoginRequiresExplicitProductionOptInAndExactEndpoints() {
+    var json = new ObjectMapper();
+    var env = new MockEnvironment().withProperty(
+      "app.resources.base-url", "http://171.221.175.91:50003"
+    );
+    var target = new DatasetService(json, new ResourceService(json, env), "");
+    ReflectionTestUtils.setField(target, "production", true);
+    ReflectionTestUtils.setField(target, "origin", "https://www.biomatbd.cn");
+    ReflectionTestUtils.setField(target, "localHttp", true);
+    ReflectionTestUtils.setField(target, "bind", "127.0.0.1");
+    assertFalse(target.available());
+    ReflectionTestUtils.setField(target, "allowHttpLogin", true);
+    assertTrue(target.available());
+    assertTrue(target.insecure());
+    ReflectionTestUtils.setField(target, "production", false);
+    assertTrue(target.available());
+    ReflectionTestUtils.setField(target, "origin", "http://www.biomatbd.cn");
+    assertFalse(target.available());
+    ReflectionTestUtils.setField(target, "allowHttpLogin", false);
+    assertTrue(target.available());
+    ReflectionTestUtils.setField(target, "bind", "0.0.0.0");
+    assertFalse(target.available());
+    env.setProperty("app.resources.base-url", "http://171.221.175.91:50004");
+    var other = new DatasetService(json, new ResourceService(json, env), "");
+    ReflectionTestUtils.setField(other, "production", true);
+    ReflectionTestUtils.setField(other, "origin", "https://www.biomatbd.cn");
+    ReflectionTestUtils.setField(other, "allowHttpLogin", true);
+    assertFalse(other.available());
+    env.setProperty("app.resources.base-url", "https://example.org");
+    assertTrue(new DatasetService(json, new ResourceService(json, env), "").available());
   }
 
   @Test
