@@ -35,17 +35,26 @@ class DatasetService {
   @Value("${server.address:}")
   private String bind;
 
+  @Value("${DATASET_ALLOW_HTTP_LOGIN:false}")
+  private boolean allowHttpLogin;
+
+  @Value("${app.production:false}")
+  private boolean production;
+
+  @Value("${app.origin:}")
+  private String origin;
+
   boolean insecure() {
     return !base.startsWith("https://");
   }
 
   boolean available() {
-    return (
-      !insecure() ||
-      (localHttp &&
-        "127.0.0.1".equals(bind) &&
-        base.equals("http://171.221.175.91:50003"))
-    );
+    if (!insecure()) return true;
+    if (!base.equals("http://171.221.175.91:50003")) return false;
+    if (production || allowHttpLogin) {
+      return allowHttpLogin && "https://www.biomatbd.cn".equals(origin);
+    }
+    return localHttp && "127.0.0.1".equals(bind);
   }
 
   private JsonNode read(String path, Object params, boolean authorized) {

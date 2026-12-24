@@ -7,6 +7,7 @@ const props = defineProps<{ initial?: string }>();
 const emit = defineEmits<{
   loaded: [data: Table, name: string, kind: "file", origin: Config["source"]];
 }>();
+const localTest = ["localhost", "127.0.0.1"].includes(location.hostname);
 const base = endpoint + "/platform";
 type Status = { connected: boolean; available: boolean; insecure: boolean };
 const status = ref<Status>(),
@@ -160,7 +161,7 @@ onMounted(() =>
       autocomplete="off"
     >
       <p v-if="pending">连接后将自动导入选中的数据集。</p>
-      <p class="warning" v-if="status?.insecure">
+      <p class="warning" v-if="status?.insecure && localTest">
         本机测试 · 平台使用 HTTP，密码摘要和令牌可能被截获，请使用测试账号。
       </p>
       <div class="credentials">
